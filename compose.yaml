@@ -1,0 +1,61 @@
+name: software-shelf-next
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shelf
+      POSTGRES_USER: shelf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shelf -d shelf"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build: ./api
+    init: true
+    restart: unless-stopped
+    environment:
+      BLOG_BIND_HOST: 0.0.0.0
+      BLOG_DATA_DIR: /data
+      BLOG_ADMIN_PASSWORD: ${BLOG_ADMIN_PASSWORD:?Set BLOG_ADMIN_PASSWORD in .env}
+      BLOG_SECURE_COOKIE: ${BLOG_SECURE_COOKIE:-0}
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: shelf
+      PGUSER: shelf
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  web:
+    init: true
+    restart: unless-stopped
+    build:
+      context: ./web
+      args:
+        BLOG_API_URL: http://api:8001
+    environment:
+      BLOG_API_URL: http://api:8001
+    ports:
+      - "127.0.0.1:${BLOG_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+volumes:
+  postgres:

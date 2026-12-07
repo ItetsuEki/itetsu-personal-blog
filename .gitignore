@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+data/
+/web/public/bridge-portrait.jpg

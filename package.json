@@ -1,0 +1,9 @@
+{
+  "name": "software-shelf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm ci --prefix api && npm ci --prefix web",
+    "start": "node start-local.mjs"
+  }
+}

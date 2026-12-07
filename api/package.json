@@ -1,0 +1,7 @@
+{
+  "name": "shelf-node-api",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.mjs", "import": "node import.mjs" },
+  "dependencies": { "pg": "^8", "markdown-it": "15.0.3" }
+}
