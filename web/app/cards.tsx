@@ -27,6 +27,20 @@ export function ProjectArt({ type, logo }: Pick<Entry, 'type' | 'logo'>) {
   </div>;
 }
 
+export function FeaturedCard({ entry, articleLabel }: { entry: Entry; articleLabel?: string }) {
+  const article = entry.type === 'article';
+  return <article className={article ? 'journal-feature' : 'journal-feature project-feature'}>
+    {article ? <div className="journal-date">{articleLabel && <p className="prompt">{articleLabel}</p>}<EntryDate entry={entry} /></div>
+      : <ProjectArt type={entry.type} logo={entry.logo} />}
+    <div className="journal-story">
+      {!article && <span className="prompt project-kind">{kinds[entry.type]}</span>}
+      <h2><Link href={pathFor(entry)}>{entry.title}</Link></h2><p className="muted">{entry.summary}</p>
+      <Tags entry={entry} />
+      {article ? <Link className="journal-read" href={pathFor(entry)}>阅读文章 ↗</Link> : <div className="actions project-actions"><Link className="journal-read" href={pathFor(entry)}>项目说明 <span aria-hidden="true">↗</span></Link><Links entry={entry} /></div>}
+    </div>
+  </article>;
+}
+
 export function Cards({ entries, projectCatalog = false }: { entries: Entry[]; projectCatalog?: boolean }) {
   if (!entries.length) return <p className="empty">暂无内容。</p>;
   return <div className={projectCatalog ? 'entries project-entries' : 'entries'}>{entries.map(entry => <article className="entry-card" key={entry.id}>

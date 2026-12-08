@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { kinds, pathFor, type Group } from '../content';
+import { kinds, type Group } from '../content';
 import { list } from '../data';
-import { Cards, EntryDate, Links, ProjectArt, Tags } from './cards';
+import { Cards, FeaturedCard } from './cards';
 
 export async function Catalog({ group, filters }: { group: Group; filters: { type?: string; tag?: string } }) {
   const articles = group === 'articles';
@@ -11,6 +11,7 @@ export async function Catalog({ group, filters }: { group: Group; filters: { typ
   const type = typeof filters.type === 'string' && ['website', 'software', 'plugin'].includes(filters.type) && !articles ? filters.type : '';
   const tag = typeof filters.tag === 'string' ? filters.tag : '';
   const filtered = entries.filter(entry => (!type || entry.type === type) && (!tag || entry.tags.includes(tag)));
+  // 筛选条件编码到 URL，切换一项时保留另一项，链接也可以直接分享。
   const href = (kind: string, label: string) => {
     const query = new URLSearchParams();
     if (kind) query.set('type', kind);
@@ -30,15 +31,7 @@ export async function Catalog({ group, filters }: { group: Group; filters: { typ
       {tags.map(value => <Link key={value} className="button pill" href={href(type, value)} aria-current={tag === value ? 'page' : undefined}>{value}</Link>)}
     </nav>}
     {lead ? <>
-      <article className={articles ? 'journal-feature' : 'journal-feature project-feature'}>
-        {articles ? <div className="journal-date"><p className="prompt">{tag ? '筛选结果' : '最新文章'}</p><EntryDate entry={lead} /></div> : <ProjectArt type={lead.type} logo={lead.logo} />}
-        <div className="journal-story">
-          {!articles && <span className="prompt project-kind">{kinds[lead.type]}</span>}
-          <h2><Link href={pathFor(lead)}>{lead.title}</Link></h2><p className="muted">{lead.summary}</p>
-          <Tags entry={lead} />
-          {articles ? <Link className="journal-read" href={pathFor(lead)}>阅读文章 ↗</Link> : <div className="actions project-actions"><Link className="journal-read" href={pathFor(lead)}>项目说明 <span aria-hidden="true">↗</span></Link><Links entry={lead} /></div>}
-        </div>
-      </article>
+      <FeaturedCard entry={lead} articleLabel={tag ? '筛选结果' : '最新文章'} />
       {rest.length > 0 && <Cards entries={rest} projectCatalog={!articles} />}
     </> : <Cards entries={filtered} />}
   </section>;

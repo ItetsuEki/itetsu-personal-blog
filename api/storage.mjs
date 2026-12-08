@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const dataDir = resolve(process.env.BLOG_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url)));
+// Compose 配置了 PostgreSQL；Windows 直接启动时使用数据目录里的 SQLite。
 const databaseUrl = process.env.DATABASE_URL;
 const usePostgres = Boolean(databaseUrl || process.env.PGHOST);
 const sqliteFile = resolve(dataDir, 'blog.sqlite3');
@@ -17,11 +18,13 @@ async function connection() {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(sqliteFile);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000');
+  // 共用 SQL 中的参数按出现顺序编号，SQLite 将编号占位符改为位置占位符。
   return { query: async (sql, args = []) => db.prepare(sql.replace(/\$\d+/g, '?')).all(...args), close: () => db.close() };
 }
 
 export async function openStore() {
   const { query, close } = await connection();
+  // ID、类别、状态和排序字段用于查询；可编辑字段整体保存在 content 中。
   await query(`CREATE TABLE IF NOT EXISTS entries (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -34,13 +37,19 @@ export async function openStore() {
   await query(`CREATE TABLE IF NOT EXISTS about_links (
     id INTEGER PRIMARY KEY CHECK (id = 1), nav_url TEXT NOT NULL, carousel_url TEXT NOT NULL
   )`);
-  if (usePostgres) {
-    await query("ALTER TABLE about_links ADD COLUMN IF NOT EXISTS portrait_url TEXT NOT NULL DEFAULT ''");
-  } else if (!(await query('PRAGMA table_info(about_links)')).some(column => column.name === 'portrait_url')) {
-    try {
-      await query("ALTER TABLE about_links ADD COLUMN portrait_url TEXT NOT NULL DEFAULT ''");
-    } catch (error) {
-      if (!(await query('PRAGMA table_info(about_links)')).some(column => column.name === 'portrait_url')) throw error;
+  // 补齐旧数据库缺少的设置列，已有链接与轮播图直接沿用。
+  for (const name of ['portrait_url', 'owner_name']) {
+    if (usePostgres) {
+      await query(`ALTER TABLE about_links ADD COLUMN IF NOT EXISTS ${name} TEXT NOT NULL DEFAULT ''`);
+    } else {
+      const hasColumn = async () => (await query('PRAGMA table_info(about_links)')).some(column => column.name === name);
+      if (await hasColumn()) continue;
+      try {
+        await query(`ALTER TABLE about_links ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`);
+      } catch (error) {
+        // 并发启动时，另一进程可能已经添加了同一列。
+        if (!(await hasColumn())) throw error;
+      }
     }
   }
   const parse = row => typeof row.content === 'string' ? JSON.parse(row.content) : row.content;
@@ -50,13 +59,16 @@ export async function openStore() {
   return {
     close,
     async getAboutLinks() {
-      const [row] = await query('SELECT nav_url, carousel_url, portrait_url FROM about_links WHERE id = 1');
-      return { navUrl: row?.nav_url ?? '', carouselUrl: row?.carousel_url ?? '', portraitUrl: row?.portrait_url ?? '' };
+      const [row] = await query('SELECT nav_url, carousel_url, portrait_url, owner_name FROM about_links WHERE id = 1');
+      return { navUrl: row?.nav_url ?? '', carouselUrl: row?.carousel_url ?? '', portraitUrl: row?.portrait_url ?? '', ownerName: row?.owner_name ?? '' };
     },
-    async setAboutLinks({ navUrl, carouselUrl, portraitUrl = null }) {
-      await query(`INSERT INTO about_links (id, nav_url, carousel_url, portrait_url) VALUES (1, $1, $2, COALESCE($3, ''))
+    async setAboutLinks({ navUrl, carouselUrl, portraitUrl = null, ownerName = null }) {
+      // 旧客户端省略的新字段沿用已保存值，显式传空串才清除。
+      await query(`INSERT INTO about_links (id, nav_url, carousel_url, portrait_url, owner_name)
+        VALUES (1, $1, $2, COALESCE($3, ''), COALESCE($4, ''))
         ON CONFLICT(id) DO UPDATE SET nav_url=excluded.nav_url, carousel_url=excluded.carousel_url,
-          portrait_url=COALESCE($4, about_links.portrait_url)`, [navUrl, carouselUrl, portraitUrl, portraitUrl]);
+          portrait_url=COALESCE($5, about_links.portrait_url), owner_name=COALESCE($6, about_links.owner_name)`,
+      [navUrl, carouselUrl, portraitUrl, ownerName, portraitUrl, ownerName]);
     },
     async list(article, published = false) {
       const order = article ? 'published_at DESC, position DESC' : 'position DESC';

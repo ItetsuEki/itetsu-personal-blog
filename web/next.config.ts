@@ -5,6 +5,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // 浏览器通过与页面相同的域名访问 API 和媒体，容器内部地址由 Next.js 代理。
   async rewrites() {
     return [
       { source: '/api/:path*', destination: api + '/api/:path*' },

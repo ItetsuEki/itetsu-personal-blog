@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { kinds, pathFor, type AboutLinks, type Entry, type Group } from '../../../content';
+import { defaultOwnerName, kinds, pathFor, type AboutLinks, type Entry, type Group } from '../../../content';
 
+// 编辑时标签是可直接输入的字符串，保存后 API 返回去重后的数组。
 type Form = Omit<Entry, 'tags'> & { tags: string };
 function blank(group: Group): Form {
   return { id: '', type: group === 'articles' ? 'article' : 'website', status: 'draft',
@@ -37,7 +38,8 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [preview, setPreview] = useState<{ html: string } | { error: string } | null>(null);
   const [notice, setNotice] = useState({ title: '', body: '' });
   const [remove, setRemove] = useState<Entry | null>(null);
   const [width, setWidth] = useState('');
@@ -50,8 +52,19 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
   const success = useRef<HTMLDialogElement>(null);
   const field = (key: keyof Form, value: string) => {
     setForm(current => current ? { ...current, [key]: value } : current);
-    if (key === 'body') setPreview(null);
   };
+  const body = form?.body;
+  useEffect(() => {
+    if (!previewOpen || body === undefined) return;
+    // 连续输入时合并预览请求，旧请求晚返回也不会覆盖新正文。
+    let active = true;
+    const timer = setTimeout(() => {
+      void api<{ html: string }>('/api/markdown/preview', 'POST', { body }).then(result => {
+        if (active) setPreview(result);
+      }).catch((cause: Error) => { if (active) setPreview({ error: cause.message }); });
+    }, 160);
+    return () => { active = false; clearTimeout(timer); };
+  }, [body, previewOpen]);
   useEffect(() => {
     let active = true;
     void api<{ signedIn: boolean }>('/api/session').then(session => {
@@ -82,18 +95,19 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
   function edit(entry?: Entry) {
     if (!group) return;
     setForm(entry ? { ...entry, tags: entry.tags.join('，') } : blank(group));
-    setPreview(null); setError(''); setWidth(''); setAlign('left');
+    setPreviewOpen(false); setPreview(null); setError(''); setWidth(''); setAlign('left');
   }
   function show(title: string, body: string) { setNotice({ title, body }); success.current?.showModal(); }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form || busy) return;
+    // 草稿和发布共用一个表单，提交按钮决定要保存的状态。
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const status = submitter?.value === 'published' ? 'published' : 'draft';
     void run(async () => {
       const saved = await api<Entry>(endpoint + (form.id ? '/' + form.id : ''), form.id ? 'PUT' : 'POST', { ...form, status });
       setEntries(rows => form.id ? rows.map(row => row.id === saved.id ? saved : row) : [saved, ...rows]);
-      setForm(null); setPreview(null);
+      setForm(null); setPreviewOpen(false); setPreview(null);
       show('保存成功', status === 'draft' ? '已保存为草稿。' : area + '已发布。');
     });
   }
@@ -103,17 +117,20 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
     if (size && (!/^[1-9][0-9]{0,3}$/.test(size) || Number(size) > 2400)) throw new Error('宽度请输入 1–2400 px，或留空。');
     const note = `{align=${align}${size ? ' width=' + size : ''}}`;
     const start = textarea.current.selectionStart, end = textarea.current.selectionEnd;
+    // 光标在已有图片语法内时替换对应图片或排版；否则在光标处插入。
     const references = /!\[((?:\\.|[^\]\\\r\n])*)\]\((?:\\.|[^()\\\r\n]|\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\))*\)(?:\{align=(?:left|center|right)(?: width=[0-9]+)?\})?/g;
     for (const match of form.body.matchAll(references)) {
       const from = match.index, to = from + match[0].length;
       if (start >= from && end <= to) {
         const original = match[0].replace(/\{align=[^}]+\}$/, '');
         field('body', form.body.slice(0, from) + (url ? `![${match[1]}](${url})` : original) + note + form.body.slice(to));
+        setPreviewOpen(true);
         return;
       }
     }
     if (!url) throw new Error('请先把光标放进对应的 Markdown 图片语法。');
     field('body', form.body.slice(0, start) + `\n![图片说明](${url})${note}\n` + form.body.slice(end));
+    setPreviewOpen(true);
   }
 
   if (signedIn === null) return <p className="detail muted">正在检查登录状态…</p>;
@@ -136,7 +153,7 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
     <nav className="admin-sections" aria-label="管理模块">
       <Link href="/admin/projects" aria-current={group === 'projects' ? 'page' : undefined}><strong>项目管理</strong><span>作品、标签和下载入口</span></Link>
       <Link href="/admin/articles" aria-current={group === 'articles' ? 'page' : undefined}><strong>文章管理</strong><span>撰写与发布 Markdown 文章</span></Link>
-      <Link href="/admin/about" aria-current={aboutSettings ? 'page' : undefined}><strong>关于链接</strong><span>设置导航和首页轮播的跳转地址</span></Link>
+      <Link href="/admin/about" aria-current={aboutSettings ? 'page' : undefined}><strong>关于设置</strong><span>站点昵称、跳转链接和轮播图片</span></Link>
     </nav>
     {error && !remove && <p className="editor-feedback" role="alert">{error}</p>}
     {aboutSettings && about && <form className="editor" onSubmit={event => {
@@ -144,10 +161,11 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
       void run(async () => {
         setAbout(await api<AboutLinks>('/api/about-links', 'PUT', about));
         router.refresh();
-        show('保存成功', '关于链接已更新。');
+        show('保存成功', '关于设置已更新。');
       });
     }}>
-      <h2>关于链接</h2>
+      <h2>关于设置</h2>
+      <label>网站所有者昵称<input value={about.ownerName ?? ''} placeholder={defaultOwnerName} maxLength={32} disabled={busy} onChange={event => setAbout({ ...about, ownerName: event.target.value })} /></label>
       <label>导航栏「关于」<input value={about.navUrl} placeholder="https://… 或 /articles" maxLength={2048} disabled={busy} onChange={event => setAbout({ ...about, navUrl: event.target.value })} /></label>
       <label>首页轮播「关于我」<input value={about.carouselUrl} placeholder="https://… 或 /articles" maxLength={2048} disabled={busy} onChange={event => setAbout({ ...about, carouselUrl: event.target.value })} /></label>
       <p className="muted">留空时跳转到首页个人介绍。</p>
@@ -204,7 +222,7 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
         </fieldset>}
         <label>简介<input value={form.summary} required maxLength={240} onChange={event => field('summary', event.target.value)} /></label>
         <label>标签（逗号分隔）<input value={form.tags} onChange={event => field('tags', event.target.value)} /></label>
-        <label>{area === '文章' ? '正文' : '项目说明'}（Markdown）<textarea ref={textarea} value={form.body} rows={10} required={group === 'articles'} maxLength={40000} onChange={event => field('body', event.target.value)} /></label>
+        <label>{area === '文章' ? '正文' : '项目说明'}（Markdown）<textarea ref={textarea} value={form.body} rows={10} required={group === 'articles'} maxLength={40000} readOnly={busy} onChange={event => field('body', event.target.value)} /></label>
         <div className="markdown-tools">
           <button type="button" disabled={busy} onClick={() => file.current?.click()}>插入图片</button>
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => {
@@ -213,17 +231,18 @@ export default function Admin({ group, aboutSettings }: { group?: Group; aboutSe
               updateImage(await uploadImage(selected));
             });
           }} />
-          <button type="button" disabled={busy} onClick={() => {
-            if (preview !== null) { setPreview(null); return; }
-            void run(async () => setPreview((await api<{ html: string }>('/api/markdown/preview', 'POST', { body: form.body })).html));
-          }}>{preview === null ? '预览说明' : '收起预览'}</button>
+          <button type="button" disabled={busy} aria-expanded={previewOpen} aria-controls="markdown-preview" onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? '收起预览' : '预览说明'}</button>
         </div>
         <fieldset className="image-settings"><legend>图片设置</legend>
           <label>对齐<select value={align} onChange={event => setAlign(event.target.value)}><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select></label>
           <label>宽度（px）<input value={width} maxLength={4} inputMode="numeric" placeholder="自动" onChange={event => setWidth(event.target.value)} /></label>
           <button type="button" disabled={busy} onClick={() => void run(async () => updateImage())}>应用到当前图片</button>
         </fieldset>
-        {preview !== null && <div className="markdown markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />}
+        {previewOpen && <section id="markdown-preview" className="markdown-preview" aria-label="正文预览">
+          <strong>正文预览</strong>
+          {preview && 'html' in preview ? <div className="markdown" dangerouslySetInnerHTML={{ __html: preview.html }} />
+            : <p role="status">{preview && 'error' in preview ? preview.error : '正在生成预览…'}</p>}
+        </section>}
         {group === 'projects' && ([['website', '项目网站或插件页面'], ['github', 'GitHub 源码'], ['download', '下载页面']] as const).map(([key, label]) =>
           <label key={key}>{label}<input type="url" value={form[key]} onChange={event => field(key, event.target.value)} /></label>)}
         <div className="actions">

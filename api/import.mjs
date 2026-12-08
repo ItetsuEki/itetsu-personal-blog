@@ -4,6 +4,7 @@ import { dataDir, openStore } from './storage.mjs';
 
 if (!process.argv[2]) throw new Error('请指定旧博客的 data 目录');
 const source = resolve(process.argv[2]);
+// 旧项目和文章分文件存放，保留原 ID、状态和列表顺序。
 const inputs = ['content.json', 'articles.json'].filter(name => existsSync(resolve(source, name)));
 if (!inputs.length) throw new Error('指定目录没有旧站的内容文件');
 const records = inputs.flatMap(name => {
@@ -17,6 +18,7 @@ const records = inputs.flatMap(name => {
       position: new Date(Date.UTC(2000, 0, 1) - index * 1000).toISOString() }];
   });
 });
+// 先复制图片，再写数据库。文件和内容都按原标识跳过已有项，便于重试。
 const sourceImages = resolve(source, 'images');
 const target = resolve(dataDir, 'images');
 mkdirSync(target, { recursive: true });

@@ -21,6 +21,7 @@ const imageTypes = {
 const imageLimit = 900 * 1024;
 
 function requestBody(request, mime, limit, tooLarge) {
+  // 写请求使用自定义请求头和约定的 MIME，阻止普通跨站表单直接提交。
   if (request.headers['x-blog-request'] !== '1' || request.headers['content-type']?.split(';')[0] !== mime) {
     throw new RequestError(415, '请求格式无效。');
   }
@@ -29,6 +30,7 @@ function requestBody(request, mime, limit, tooLarge) {
     let size = 0;
     request.on('data', chunk => {
       size += chunk.length;
+      // 超限时停止积累数据，等请求体读完再返回明确的错误。
       if (size <= limit) chunks.push(chunk);
     });
     request.on('error', reject);
@@ -51,6 +53,7 @@ async function jsonBody(request) {
 }
 
 function imageExtension(data) {
+  // 文件后缀由上传内容的文件头决定。
   if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return '.png';
   if (data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return '.jpg';
   if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return '.webp';
@@ -63,6 +66,7 @@ function aboutUrl(value) {
   const url = value.trim();
   if (!url) return '';
   if (/[\\\u0000-\u001f\u007f]/.test(url)) throw new RequestError(400, message);
+  // 允许站内根路径，双斜杠开头会被浏览器解释成外站地址。
   if (url.startsWith('/') && !url.startsWith('//')) return url;
   try {
     const parsed = new URL(url);
@@ -106,6 +110,7 @@ function entryFrom(input, id, article = false, previous = null) {
   };
   const logo = article ? '' : Object.hasOwn(input, 'logo') ? field('logo', 80) : (previous?.logo || '');
   if (logo && !projectImagePath.test(logo)) throw new RequestError(400, '请通过后台上传项目 Logo。');
+  // 文章第一次发布时记下日期，后续编辑或撤回继续沿用。
   return article
     ? { ...entry, publishedAt: previous?.publishedAt || (status === 'published' ? new Date().toISOString() : '') }
     : { ...entry, website: link('website'), github: link('github'), download: link('download'), logo };
@@ -114,6 +119,7 @@ function entryFrom(input, id, article = false, previous = null) {
 export function createBlog({ store, password, secureCookie = false } = {}) {
   if (typeof password !== 'string' || password.length < 12) throw new Error('BLOG_ADMIN_PASSWORD 至少需要 12 个字符。');
   const passwordHash = createHash('sha256').update(password).digest();
+  // 会话只保存在当前 API 进程，服务重启后需重新登录。
   const sessions = new Map();
   let failures = 0;
   let retryAt = 0;
@@ -174,6 +180,7 @@ export function createBlog({ store, password, secureCookie = false } = {}) {
         if (entry) return json(200, entry);
         throw new RequestError(404, '内容不存在。');
       }
+      // 公开读取路由已在上方处理，其余 API 都要求管理员会话。
       if (path.startsWith('/api/')) {
         if (!signedIn) throw new RequestError(401, '请重新登录。');
         if (path === '/api/logout' && method === 'POST') {
@@ -188,7 +195,11 @@ export function createBlog({ store, password, secureCookie = false } = {}) {
             const filename = typeof portraitUrl === 'string' && projectImagePath.exec(portraitUrl)?.[1];
             if (!filename || !existsSync(resolve(imageDirectory, filename))) throw new RequestError(400, '请通过后台上传轮播图片。');
           }
-          const links = { navUrl: aboutUrl(input.navUrl), carouselUrl: aboutUrl(input.carouselUrl), portraitUrl };
+          const ownerName = input.ownerName;
+          if (ownerName !== undefined && (typeof ownerName !== 'string' || ownerName.length > 32 || /[\u0000-\u001f\u007f]/.test(ownerName))) {
+            throw new RequestError(400, '昵称最多 32 个字符，请使用单行文字。');
+          }
+          const links = { navUrl: aboutUrl(input.navUrl), carouselUrl: aboutUrl(input.carouselUrl), portraitUrl, ownerName: ownerName?.trim() };
           await store.setAboutLinks(links);
           return json(200, await store.getAboutLinks());
         }
@@ -200,6 +211,7 @@ export function createBlog({ store, password, secureCookie = false } = {}) {
         if (path === '/api/images' && method === 'POST') {
           const data = await requestBody(request, 'application/octet-stream', imageLimit, '图片不能超过 900 KB。');
           const extension = imageExtension(data);
+          // 内容哈希同时用作文件名和去重键，同一图片只写入一次。
           const filename = createHash('sha256').update(data).digest('hex') + extension;
           mkdirSync(imageDirectory, { recursive: true, mode: 0o700 });
           try {
@@ -237,6 +249,7 @@ export function createBlog({ store, password, secureCookie = false } = {}) {
 
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, '请求方法不受支持。');
       const media = path.match(projectImagePath);
+      // 访客只能读取公开轮播或已发布内容实际引用的图片。
       const publishedImage = media && !signedIn && (await store.hasPublishedLogo(path) || (await store.getAboutLinks()).portraitUrl === path);
       const visibleImages = new Set();
       if (media && !signedIn && !publishedImage) {

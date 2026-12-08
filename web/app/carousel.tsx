@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { pathFor, siteTitle, type Entry } from '../content';
+import { pathFor, type Entry } from '../content';
 
-export default function Carousel({ project, article, aboutUrl, portraitUrl }: { project?: Entry; article?: Entry; aboutUrl: string; portraitUrl: string }) {
+export default function Carousel({ project, article, aboutUrl, portraitUrl, siteTitle }: { project?: Entry; article?: Entry; aboutUrl: string; portraitUrl: string; siteTitle: string }) {
   const entries = [project, article].filter((item): item is Entry => Boolean(item));
   const length = entries.length + 1;
   const [index, setIndex] = useState(0);
@@ -21,6 +21,7 @@ export default function Carousel({ project, article, aboutUrl, portraitUrl }: { 
     void (async () => {
       try {
         if (localStorage.getItem(key)) {
+          // 曾经进入过首页且当前背景图已缓存时，跳过开场读条。
           const theme = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
           const request = new Request(location.origin + '/landscape-' + theme + '.jpg', { mode: 'same-origin', cache: 'only-if-cached' });
           if (request.cache !== 'only-if-cached') return;
@@ -38,6 +39,7 @@ export default function Carousel({ project, article, aboutUrl, portraitUrl }: { 
     return () => { enabled = false; clearTimeout(timeout); };
   }, []);
   useEffect(() => {
+    // 用户主动切换时重计时；焦点停在卡片链接上时保留当前卡片。
     if (length < 2 || opening || paused) return;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const timer = setInterval(() => {
@@ -59,6 +61,7 @@ export default function Carousel({ project, article, aboutUrl, portraitUrl }: { 
       const point = event.changedTouches[0];
       if (!start || !point) return;
       const dx = point.clientX - start.x;
+      // 优先保留竖向滚动手势，只响应明显的横向滑动。
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(point.clientY - start.y) * 1.4) move(dx < 0 ? 1 : -1);
     }}>
       {entry ? <article key={entry.id} className={`shelf-slide shelf-slide-${entry.type} shelf-slide-content is-current slide-enter`}>

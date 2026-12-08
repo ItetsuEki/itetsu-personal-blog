@@ -1,3 +1,4 @@
+/* 夜间和日间使用相同的样式变量，通过根元素的 data-theme 切换。 */
 .shelf-theme {
   color-scheme: dark;
   --page: #15121d;

@@ -1,3 +1,4 @@
+/* 基础布局与通用控件样式，玻璃主题的配色在 shelf-theme.css 覆盖。 */
 :root {
   color-scheme: light;
   --page: #fafaff;
@@ -146,6 +147,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .back:hover { text-decoration: underline; }
 .detail-copy { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); margin-top: 24px; padding: clamp(15px, 3vw, 26px); }
 .detail-copy-title { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--edge); font-size: 1.5rem; }
+/* 公开详情与后台预览共用正文样式。宽表格和代码块可在各自区域横向滚动。 */
 .markdown { min-width: 0; overflow-wrap: anywhere; }
 .markdown > * { margin-block: 0 16px; }
 .markdown > :last-child { margin-bottom: 0; }
@@ -173,6 +175,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .markdown th, .markdown tr:nth-child(even) { background: var(--page); }
 .markdown td img:not([width]) { min-width: min(100%, 112px); }
 
+/* 后台列表、编辑器和确认弹窗共用这一组布局。 */
 .admin { padding-block: 32px; }
 .admin h1, .login h1 { margin: 3px 0 6px; font-size: clamp(2rem, 4vw, 3.15rem); }
 .admin h2 { font-size: 1.4rem; }

@@ -8,6 +8,7 @@ services:
       POSTGRES_USER: shelf
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
+      # PostgreSQL 数据卷独立于容器，重建数据库容器时继续使用。
       - postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U shelf -d shelf"]
@@ -29,6 +30,7 @@ services:
       PGUSER: shelf
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
+      # 上传图片和待导入的旧数据由宿主机目录提供。
       - ./data:/data
     depends_on:
       db:
@@ -44,10 +46,12 @@ services:
     build:
       context: ./web
       args:
+        # Next.js 构建时生成代理规则，运行时也使用同一个内部地址。
         BLOG_API_URL: http://api:8001
     environment:
       BLOG_API_URL: http://api:8001
     ports:
+      # 仅开放给宿主机上的 Nginx；API 和数据库留在 Compose 网络内。
       - "127.0.0.1:${BLOG_WEB_PORT:-3000}:3000"
     depends_on:
       api:

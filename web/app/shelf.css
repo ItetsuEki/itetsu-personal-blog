@@ -1,3 +1,4 @@
+/* 三张轮播共用固定高度，标题和摘要截断后不会撑动页面。 */
 .shelf-carousel { --slide-height: clamp(21rem, 36vw, 25.5rem); }
 .shelf-carousel .shelf-track {
   block-size: var(--slide-height);
@@ -28,6 +29,7 @@
 }
 .shelf-slide-summary { line-height: 1.55; }
 
+/* 模板切换时分批显示内容区，导航沿用布局中的常驻节点。 */
 .page-enter :is(
   .launch-copy, .shelf-carousel, .section-heading, .catalog-header, .journal-masthead,
   .journal-tags, .filters, .entry-card, .journal-feature, .detail-copy, .detail > header,
@@ -60,6 +62,7 @@
 .opening strong { font: 700 .82rem var(--mono); letter-spacing: .16em; }
 .opening i { width: 150px; height: 2px; background: var(--accent); transform-origin: left; animation: progress 2.4s ease-out both; }
 @keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* 读条期间跳过祖先的位移动画，避免 fixed 遮罩被限制在轮播内。 */
 .page-enter:has(.opening) :is(.launch-copy, .shelf-carousel, .shelf-select button, .section-heading, .entry-card) { animation: none; }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand img { flex: none; }
@@ -71,7 +74,7 @@
   column-gap: 18px;
 }
 .project-catalog .journal-tags + .journal-tags { padding-top: 0; }
-.project-catalog .project-feature { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); align-items: center; }
+.project-feature { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); align-items: center; }
 .project-art {
   --art: var(--accent);
   display: grid;
@@ -92,7 +95,8 @@
 .project-logo { width: min(75%, 240px); height: 132px; object-fit: contain; }
 .project-art.shelf-slide-plugin .shelf-art { justify-content: center; padding-left: 0; }
 .project-kind { display: block; margin-bottom: 8px; }
-.project-catalog :is(h2, h3, .entry-body > p, .journal-story > p) { overflow-wrap: anywhere; }
+.project-catalog :is(h2, h3, .entry-body > p, .journal-story > p), .journal-story h2, .launch-copy h1 em { overflow-wrap: anywhere; }
+.markdown-preview > strong { display: block; margin-bottom: .8rem; }
 .project-actions { align-items: center; gap: 8px 12px; }
 .project-actions .journal-read { margin: 0 4px 0 0; }
 .project-entries .entry-card { display: flex; flex-direction: column; gap: 14px; }
@@ -110,7 +114,7 @@
 @media (max-width: 540px) {
   .admin-sections { grid-template-columns: 1fr; }
   .shelf-carousel { --slide-height: clamp(17rem, 80vw, 20rem); }
-  .project-catalog .project-feature { grid-template-columns: minmax(0, 1fr); }
+  .project-feature { grid-template-columns: minmax(0, 1fr); }
   .project-feature .project-art { min-height: 136px; }
   .project-feature .shelf-art { height: 90px; }
   .project-feature .project-logo { height: 92px; }

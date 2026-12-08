@@ -1,5 +1,6 @@
-export const siteTitle = "ITETSU'S SOFTWARE SHELF";
-export type AboutLinks = { navUrl: string; carouselUrl: string; portraitUrl: string };
+export const defaultOwnerName = 'Itetsu';
+export const shelfTitle = (ownerName: string) => `${ownerName.toUpperCase()}'S SOFTWARE SHELF`;
+export type AboutLinks = { navUrl: string; carouselUrl: string; portraitUrl: string; ownerName: string };
 
 export type Entry = {
   id: string; type: 'website' | 'software' | 'plugin' | 'article'; status: 'draft' | 'published';

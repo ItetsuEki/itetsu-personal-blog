@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
+// 以脚本位置定位前后端，子进程各自在自己的目录运行。
 const apiDir = fileURLToPath(new URL('./api/', import.meta.url));
 const webDir = fileURLToPath(new URL('./web/', import.meta.url));
 const nextBin = fileURLToPath(new URL('./web/node_modules/next/dist/bin/next', import.meta.url));
@@ -20,6 +21,7 @@ let stopping = false;
 async function password() {
   if (process.env.BLOG_ADMIN_PASSWORD) return process.env.BLOG_ADMIN_PASSWORD;
   if (!process.stdin.isTTY) throw new Error('请设置 BLOG_ADMIN_PASSWORD，或在 PowerShell 中交互启动。');
+  // 屏蔽终端输入回显，密码只通过子进程环境变量传给 API。
   const output = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const input = createInterface({ input: process.stdin, output, terminal: true });
   input.on('SIGINT', () => { input.close(); process.exitCode = 130; });
@@ -45,6 +47,7 @@ function stop(code) {
       child.kill();
       continue;
     }
+    // Windows 下连同 Next.js 启动的子进程一起结束，释放本地端口。
     const cleanup = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     cleanup.once('error', () => child.kill());
   }
@@ -72,6 +75,7 @@ try {
   run(['server.mjs'], apiDir, {
     ...process.env, PORT: String(apiPort), BLOG_BIND_HOST: host, BLOG_ADMIN_PASSWORD: secret, BLOG_SECURE_COOKIE: '0',
   });
+  // 等 API 和数据库就绪再启动前端，避免首屏先收到连接错误。
   let ready = false;
   for (let attempt = 0; attempt < 60 && !stopping; attempt++) {
     const response = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(800) }).catch(() => null);

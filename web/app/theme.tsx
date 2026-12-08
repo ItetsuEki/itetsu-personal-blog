@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 export function ThemeSwitch() {
   const [day, setDay] = useState(false);
+  // 浏览器加载后才读取用户偏好，服务端首屏使用默认夜间主题。
   useEffect(() => {
     try {
       const value = localStorage.getItem('shelf-theme') === 'day';
