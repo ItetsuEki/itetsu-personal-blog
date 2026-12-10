@@ -21,6 +21,8 @@ npm.cmd start
 
 ## Docker Compose 和 PostgreSQL
 
+需要在页脚显示 ICP 备案号时，在部署目录的 `.env` 中填写 `BLOG_ICP_FILING`，由 Web 容器在运行时读取。留空时页脚不显示备案号。修改配置后运行 `docker compose up -d --wait web` 应用。
+
 在新版根目录复制 .env.example 为 .env，填写 BLOG_ADMIN_PASSWORD 和 POSTGRES_PASSWORD。首次部署到现有主机时，给 BLOG_WEB_PORT 选择空闲端口，先让旧博客继续服务。HTTPS 反向代理上线时设 BLOG_SECURE_COOKIE=1。本地 HTTP 预览使用默认值。
 
 ```powershell

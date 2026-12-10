@@ -119,6 +119,8 @@ button:disabled { opacity: .55; cursor: wait; }
 .tags a:hover { text-decoration: underline; }
 .empty { color: var(--muted); border: 1px dashed var(--edge); border-radius: 9px; padding: 16px; }
 .footer { border-top: 1px solid var(--edge); border-bottom: 0; color: var(--muted); }
+.footer-site { display: grid; gap: 3px; min-width: 0; }
+.footer-filing { width: fit-content; font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
 
 .journal { max-width: 1040px; min-height: 62vh; margin-inline: auto; padding-block: clamp(32px, 6vw, 76px); }
 .journal-masthead { padding: 0 0 clamp(16px, 3vw, 30px); border-bottom: 1px solid var(--edge); }

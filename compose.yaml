@@ -50,6 +50,7 @@ services:
         BLOG_API_URL: http://api:8001
     environment:
       BLOG_API_URL: http://api:8001
+      BLOG_ICP_FILING: ${BLOG_ICP_FILING:-}
     ports:
       # 仅开放给宿主机上的 Nginx；API 和数据库留在 Compose 网络内。
       - "127.0.0.1:${BLOG_WEB_PORT:-3000}:3000"
